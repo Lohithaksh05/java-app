@@ -16,6 +16,7 @@ import org.xml.sax.InputSource;
 
 import javax.crypto.Cipher;
 import javax.crypto.spec.SecretKeySpec;
+import javax.crypto.spec.GCMParameterSpec;
 import javax.net.ssl.HostnameVerifier;
 import javax.net.ssl.HttpsURLConnection;
 import javax.net.ssl.SSLContext;
@@ -35,6 +36,7 @@ import java.io.StringReader;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.security.SecureRandom;
 import java.security.cert.X509Certificate;
 import java.util.Base64;
 import java.util.Random;
@@ -112,10 +114,24 @@ public class VulnerableController {
     // -----------------------------------------------------------------------
     @GetMapping("/encrypt")
     public String encrypt(@RequestParam String data) throws Exception {
+        // Use AES-GCM with a random 12-byte IV (nonce). Do not use ECB mode.
         SecretKeySpec key = new SecretKeySpec(Secrets.AES_KEY, "AES");
-        Cipher cipher = Cipher.getInstance("AES/ECB/PKCS5Padding"); // ECB is insecure
-        cipher.init(Cipher.ENCRYPT_MODE, key);
-        byte[] out = cipher.doFinal(data.getBytes(StandardCharsets.UTF_8));
+        Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+
+        byte[] iv = new byte[12]; // 96-bit nonce is recommended for GCM
+        SecureRandom rnd = new SecureRandom();
+        rnd.nextBytes(iv);
+
+        // 128-bit authentication tag length
+        GCMParameterSpec spec = new GCMParameterSpec(128, iv);
+        cipher.init(Cipher.ENCRYPT_MODE, key, spec);
+        byte[] ciphertext = cipher.doFinal(data.getBytes(StandardCharsets.UTF_8));
+
+        // Prepend IV to ciphertext so callers can decrypt (IV is not secret)
+        byte[] out = new byte[iv.length + ciphertext.length];
+        System.arraycopy(iv, 0, out, 0, iv.length);
+        System.arraycopy(ciphertext, 0, out, iv.length, ciphertext.length);
+
         return Base64.getEncoder().encodeToString(out);
     }
 
