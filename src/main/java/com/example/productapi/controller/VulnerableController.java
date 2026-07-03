@@ -59,8 +59,29 @@ public class VulnerableController {
     // -----------------------------------------------------------------------
     @GetMapping("/exec")
     public String exec(@RequestParam String cmd) throws Exception {
-        // User input passed straight to a shell command.
-        Process process = Runtime.getRuntime().exec(cmd);
+        // Prevent OS command injection by disallowing arbitrary shell execution.
+        // Only allow a small whitelist of safe commands and invoke them
+        // directly (no shell) via ProcessBuilder.
+        String trimmed = cmd == null ? "" : cmd.trim();
+        if (trimmed.isEmpty()) {
+            throw new IllegalArgumentException("No command provided");
+        }
+
+        // split into program and args (by whitespace)
+        String[] parts = trimmed.split("\\s+");
+        String program = parts[0];
+
+        // minimal whitelist of allowed executables
+        java.util.Set<String> allowed = java.util.Set.of("date", "whoami", "uptime");
+        if (!allowed.contains(program)) {
+            throw new SecurityException("Command not allowed");
+        }
+
+        ProcessBuilder pb = new ProcessBuilder(parts);
+        pb.redirectErrorStream(true);
+        Process process = pb.start();
+        // wait for the process to finish to ensure we capture full output
+        process.waitFor();
         return readStream(process.getInputStream());
     }
 
