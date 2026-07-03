@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Product API — Admin</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <header>
+        <h1>📦 Product API</h1>
+        <p class="subtitle">Simple CRUD frontend · talks to <code>/api/products</code></p>
+    </header>
+
+    <main>
+        <section class="card">
+            <h2 id="formTitle">Add product</h2>
+            <form id="productForm">
+                <input type="hidden" id="productId">
+                <div class="grid">
+                    <label>Name
+                        <input type="text" id="name" required placeholder="Keyboard">
+                    </label>
+                    <label>Price
+                        <input type="number" id="price" step="0.01" min="0" required placeholder="79.99">
+                    </label>
+                    <label>Quantity
+                        <input type="number" id="quantity" min="0" required placeholder="25">
+                    </label>
+                    <label class="full">Description
+                        <input type="text" id="description" placeholder="Mechanical keyboard">
+                    </label>
+                </div>
+                <div class="actions">
+                    <button type="submit" id="submitBtn">Add product</button>
+                    <button type="button" id="cancelBtn" class="secondary" hidden>Cancel</button>
+                </div>
+            </form>
+            <p id="formMsg" class="msg"></p>
+        </section>
+
+        <section class="card">
+            <div class="list-header">
+                <h2>Products</h2>
+                <div class="search">
+                    <input type="text" id="searchInput" placeholder="Search by name…">
+                    <button id="searchBtn" class="secondary">Search</button>
+                    <button id="refreshBtn" class="secondary">Show all</button>
+                </div>
+            </div>
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID</th><th>Name</th><th>Description</th>
+                        <th>Price</th><th>Qty</th><th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="productsBody">
+                    <tr><td colspan="6" class="empty">Loading…</td></tr>
+                </tbody>
+            </table>
+        </section>
+    </main>
+
+    <script src="app.js"></script>
+</body>
+</html>
