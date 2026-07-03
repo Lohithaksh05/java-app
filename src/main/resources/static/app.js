@@ -55,8 +55,11 @@ form.addEventListener('submit', async (e) => {
     const payload = {
         name: fields.name.value,
         description: fields.description.value,
-        price: parseFloat(fields.price.value),
-        quantity: parseInt(fields.quantity.value, 10),
+        // Use the ES2015 Number namespace functions which are the
+        // recommended (non-deprecated) equivalents of the global
+        // parseFloat/parseInt to satisfy linting and modern JS style.
+        price: Number.parseFloat(fields.price.value),
+        quantity: Number.parseInt(fields.quantity.value, 10),
     };
     const editing = Boolean(id);
     try {
