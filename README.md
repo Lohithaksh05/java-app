@@ -85,14 +85,46 @@ curl -X DELETE http://localhost:8080/api/products/1
 Available at `http://localhost:8080/h2-console`
 (JDBC URL `jdbc:h2:mem:productdb`, user `sa`, empty password).
 
-## Intentional issues (test targets for the fix agent)
+## ⚠️ Intentional vulnerabilities (SAST test targets)
 
-This project deliberately contains at least one known flaw so an automated agent
-has something concrete to detect, fix, and open a PR for:
+> **This is a deliberately vulnerable sandbox app** — do not deploy it. Every
+> item below is planted so a SAST scan (Semgrep, SonarQube, CodeQL,
+> SpotBugs/FindSecBugs, Snyk Code, gitleaks) produces findings, and so a fix
+> agent has concrete issues to remediate and open PRs for.
 
-- **SQL injection** in `ProductSearchService.searchByName(...)` — user input is
-  concatenated directly into a native SQL query. A correct fix uses a
-  parameterized query (e.g. a bound `:name` parameter or a Spring Data derived
-  query). See `src/main/java/com/example/productapi/service/ProductSearchService.java`.
+### SQL injection (CWE-89)
+- `service/ProductSearchService.java` → `searchByName(...)` — user input
+  concatenated into a native SQL query. Exposed at `GET /api/products/search?name=`.
+  Fix: parameterized/bound query or a Spring Data derived query.
 
-Feel free to add more.
+### Hardcoded secrets (CWE-798 / CWE-259 / CWE-321)
+- `security/Secrets.java` — hardcoded password, API key, AES key, JWT secret.
+- `src/main/resources/application.properties` — `app.api-key`,
+  `app.aws-secret-access-key`, `app.jwt-secret`, `app.admin-password`.
+
+### Endpoint vulnerabilities in `controller/VulnerableController.java` (`/api/vuln/*`)
+
+| # | Vulnerability | CWE | Endpoint |
+|---|---------------|-----|----------|
+| 1 | OS command injection | CWE-78 | `GET /api/vuln/exec?cmd=` |
+| 2 | Path traversal | CWE-22 | `GET /api/vuln/read?file=` |
+| 3 | Weak hash (MD5) | CWE-327 | `GET /api/vuln/hash?input=` |
+| 4 | Weak cipher (AES/ECB + hardcoded key) | CWE-327 / CWE-321 | `GET /api/vuln/encrypt?data=` |
+| 5 | Insecure randomness | CWE-330 | `GET /api/vuln/token` |
+| 6 | XXE injection | CWE-611 | `POST /api/vuln/xml` (XML body) |
+| 7 | SSRF | CWE-918 | `GET /api/vuln/fetch?url=` |
+| 8 | Insecure deserialization | CWE-502 | `POST /api/vuln/deserialize` (octet-stream) |
+| 9 | Open redirect | CWE-601 | `GET /api/vuln/redirect?url=` |
+| 10 | Reflected XSS | CWE-79 | `GET /api/vuln/greet?name=` |
+| 11 | Trust-all TLS / improper cert validation | CWE-295 | `GET /api/vuln/fetch-insecure?url=` |
+| 12 | Sensitive data logging + hardcoded credential check | CWE-532 | `POST /api/vuln/login?username=&password=` |
+
+### Running a SAST scan (example: Semgrep)
+
+```bash
+pip install semgrep
+semgrep --config "p/java" --config "p/secrets" .
+```
+
+Other scanners: SonarQube (`sonar-scanner`), Snyk (`snyk code test`),
+CodeQL, or SpotBugs with the FindSecBugs plugin.
