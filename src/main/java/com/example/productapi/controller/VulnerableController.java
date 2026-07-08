@@ -17,6 +17,8 @@ import org.xml.sax.InputSource;
 import javax.crypto.Cipher;
 import javax.crypto.spec.SecretKeySpec;
 import javax.net.ssl.HostnameVerifier;
+import java.security.SecureRandom;
+import javax.crypto.spec.GCMParameterSpec;
 import javax.net.ssl.HttpsURLConnection;
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLSession;
@@ -113,10 +115,17 @@ public class VulnerableController {
     @GetMapping("/encrypt")
     public String encrypt(@RequestParam String data) throws Exception {
         SecretKeySpec key = new SecretKeySpec(Secrets.AES_KEY, "AES");
-        Cipher cipher = Cipher.getInstance("AES/ECB/PKCS5Padding"); // ECB is insecure
-        cipher.init(Cipher.ENCRYPT_MODE, key);
-        byte[] out = cipher.doFinal(data.getBytes(StandardCharsets.UTF_8));
-        return Base64.getEncoder().encodeToString(out);
+        Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+        byte[] iv = new byte[12]; // GCM recommended IV size
+        SecureRandom secureRandom = new SecureRandom();
+        secureRandom.nextBytes(iv);
+        GCMParameterSpec gcmSpec = new GCMParameterSpec(128, iv);
+        cipher.init(Cipher.ENCRYPT_MODE, key, gcmSpec);
+        byte[] encryptedData = cipher.doFinal(data.getBytes(StandardCharsets.UTF_8));
+        byte[] encryptedIvAndData = new byte[iv.length + encryptedData.length];
+        System.arraycopy(iv, 0, encryptedIvAndData, 0, iv.length);
+        System.arraycopy(encryptedData, 0, encryptedIvAndData, iv.length, encryptedData.length);
+        return Base64.getEncoder().encodeToString(encryptedIvAndData);
     }
 
     // -----------------------------------------------------------------------
