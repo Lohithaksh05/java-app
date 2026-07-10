@@ -112,10 +112,24 @@ public class VulnerableController {
     // -----------------------------------------------------------------------
     @GetMapping("/encrypt")
     public String encrypt(@RequestParam String data) throws Exception {
+        // Use AES-GCM for authenticated encryption instead of insecure ECB mode.
+        // Create a random 12-byte IV (nonce) per NIST recommendations for GCM.
         SecretKeySpec key = new SecretKeySpec(Secrets.AES_KEY, "AES");
-        Cipher cipher = Cipher.getInstance("AES/ECB/PKCS5Padding"); // ECB is insecure
-        cipher.init(Cipher.ENCRYPT_MODE, key);
-        byte[] out = cipher.doFinal(data.getBytes(StandardCharsets.UTF_8));
+        byte[] iv = new byte[12];
+        java.security.SecureRandom rng = new java.security.SecureRandom();
+        rng.nextBytes(iv);
+
+        javax.crypto.Cipher cipher = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding");
+        // 128-bit authentication tag length
+        javax.crypto.spec.GCMParameterSpec spec = new javax.crypto.spec.GCMParameterSpec(128, iv);
+        cipher.init(javax.crypto.Cipher.ENCRYPT_MODE, key, spec);
+
+        byte[] ciphertext = cipher.doFinal(data.getBytes(StandardCharsets.UTF_8));
+
+        // Return IV || ciphertext so callers can decrypt. Encode as Base64.
+        byte[] out = new byte[iv.length + ciphertext.length];
+        System.arraycopy(iv, 0, out, 0, iv.length);
+        System.arraycopy(ciphertext, 0, out, iv.length, ciphertext.length);
         return Base64.getEncoder().encodeToString(out);
     }
 
