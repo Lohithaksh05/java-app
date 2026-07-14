@@ -90,9 +90,28 @@ public class VulnerableController {
     // -----------------------------------------------------------------------
     @GetMapping("/read")
     public String read(@RequestParam String file) throws Exception {
-        // No canonicalization / no base-dir containment check.
-        File target = new File("data/" + file);
-        try (FileInputStream in = new FileInputStream(target)) {
+        // Defend against path traversal by resolving canonical paths and
+        // ensuring the requested file is contained within the application's
+        // data directory.
+        if (file == null || file.trim().isEmpty()) {
+            throw new IllegalArgumentException("No file specified");
+        }
+
+        File baseDir = new File("data").getCanonicalFile();
+        File requested = new File(baseDir, file).getCanonicalFile();
+
+        // Ensure the resolved path starts with the base directory's path
+        String basePath = baseDir.getPath();
+        String reqPath = requested.getPath();
+        if (!reqPath.startsWith(basePath + File.separator) && !reqPath.equals(basePath)) {
+            throw new SecurityException("Invalid file path");
+        }
+
+        if (!requested.exists() || !requested.isFile()) {
+            throw new IllegalArgumentException("File not found");
+        }
+
+        try (FileInputStream in = new FileInputStream(requested)) {
             return readStream(in);
         }
     }
