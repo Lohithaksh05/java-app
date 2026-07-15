@@ -16,12 +16,7 @@ import org.xml.sax.InputSource;
 
 import javax.crypto.Cipher;
 import javax.crypto.spec.SecretKeySpec;
-import javax.net.ssl.HostnameVerifier;
 import javax.net.ssl.HttpsURLConnection;
-import javax.net.ssl.SSLContext;
-import javax.net.ssl.SSLSession;
-import javax.net.ssl.TrustManager;
-import javax.net.ssl.X509TrustManager;
 import javax.xml.parsers.DocumentBuilder;
 import javax.xml.parsers.DocumentBuilderFactory;
 import java.io.BufferedReader;
@@ -184,24 +179,22 @@ public class VulnerableController {
     // -----------------------------------------------------------------------
     @GetMapping("/fetch-insecure")
     public String fetchInsecure(@RequestParam String url) throws Exception {
-        TrustManager[] trustAll = new TrustManager[]{
-                new X509TrustManager() {
-                    public X509Certificate[] getAcceptedIssuers() { return new X509Certificate[0]; }
-                    public void checkClientTrusted(X509Certificate[] certs, String authType) { }
-                    public void checkServerTrusted(X509Certificate[] certs, String authType) { }
-                }
-        };
-        SSLContext sc = SSLContext.getInstance("TLS");
-        sc.init(null, trustAll, new java.security.SecureRandom());
-        HttpsURLConnection.setDefaultSSLSocketFactory(sc.getSocketFactory());
-        HostnameVerifier allHosts = new HostnameVerifier() {
-            public boolean verify(String hostname, SSLSession session) { return true; }
-        };
-        HttpsURLConnection.setDefaultHostnameVerifier(allHosts);
-
+        // Enforce HTTPS and use the JVM's default SSL/TLS validation
         URL target = new URL(url);
-        try (InputStream in = target.openStream()) {
+        if (!"https".equalsIgnoreCase(target.getProtocol())) {
+            throw new IllegalArgumentException("Only HTTPS protocol is allowed for secure fetch");
+        }
+
+        HttpsURLConnection conn = (HttpsURLConnection) target.openConnection();
+        // Do not override the default SSLSocketFactory or HostnameVerifier -
+        // this ensures proper certificate validation and hostname verification
+        conn.setConnectTimeout(5000);
+        conn.setReadTimeout(10000);
+        conn.setInstanceFollowRedirects(true);
+        try (InputStream in = conn.getInputStream()) {
             return readStream(in);
+        } finally {
+            conn.disconnect();
         }
     }
 
